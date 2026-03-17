@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>✦ Elastik İp & Kamera</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{width:100%;height:100%;overflow:hidden;background:#000;}
+#app{position:relative;width:100vw;height:100vh}
+/* Kamerayı tam ekran ve aynalanmış yapıyoruz */
+#video{
+  position:absolute;width:100%;height:100%;object-fit:cover;
+  transform: scaleX(-1); /* Ayna efekti: Sağ elin sağda görünsün */
+}
+#main-canvas{
+  position:absolute;top:0;left:0;width:100%;height:100%;
+  transform: scaleX(-1); /* Efektler de elinle tam eşleşsin */
+}
+#overlay{position:absolute;inset:0;background:rgba(0,13,26,0.8);display:flex;align-items:center;justify-content:center;z-index:100;}
+#overlay.hidden{display:none;}
+#sbtn{padding:15px 40px;background:#00f5ff;border:none;cursor:pointer;font-weight:bold;}
+</style>
+</head>
+<body>
+<div id="app">
+  <video id="video" playsinline muted autoplay></video>
+  <canvas id="main-canvas"></canvas>
+  <div id="overlay"><button id="sbtn">KAMERAYI AÇ VE BAŞLAT</button></div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+<script>
+const video = document.getElementById('video');
+const canvas = document.getElementById('main-canvas');
+const ctx = canvas.getContext('2d');
+const overlay = document.getElementById('overlay');
+
+function resize() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+}
+window.addEventListener('resize', resize);
+resize();
+
+function onResults(results) {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  if (results.multiHandLandmarks && results.multiHandLandmarks.length >= 2) {
+    const h1 = results.multiHandLandmarks[0];
+    const h2 = results.multiHandLandmarks[1];
+    [4, 8, 12, 16, 20].forEach(idx => {
+      const p1 = { x: h1[idx].x * canvas.width, y: h1[idx].y * canvas.height };
+      const p2 = { x: h2[idx].x * canvas.width, y: h2[idx].y * canvas.height };
+      
+      ctx.beginPath();
+      ctx.moveTo(p1.x, p1.y);
+      ctx.quadraticCurveTo((p1.x+p2.x)/2, (p1.y+p2.y)/2 + 40, p2.x, p2.y);
+      ctx.strokeStyle = '#00f5ff';
+      ctx.lineWidth = 4;
+      ctx.shadowBlur = 15;
+      ctx.shadowColor = '#00f5ff';
+      ctx.stroke();
+    });
+  }
+}
+
+const hands = new Hands({locateFile: (f) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${f}`});
+hands.setOptions({maxNumHands: 2, modelComplexity: 0, minDetectionConfidence: 0.5, minTrackingConfidence: 0.5});
+hands.onResults(onResults);
+
+document.getElementById('sbtn').addEventListener('click', async () => {
+  const stream = await navigator.mediaDevices.getUserMedia({video: {facingMode: 'user'}});
+  video.srcObject = stream;
+  overlay.classList.add('hidden');
+  setInterval(async () => { if (video.readyState >= 2) await hands.send({image: video}); }, 50);
+});
+</script>
+</body>
+</html>
